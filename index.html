@@ -239,6 +239,115 @@
             transition: width 0.1s;
             box-shadow: 0 0 10px rgba(0,255,255,0.8);
         }
+
+        /* Game Control Buttons */
+        #gameControls {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            pointer-events: all;
+            z-index: 10;
+        }
+
+        .control-button {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #00ff88;
+            color: #00ff88;
+            padding: 10px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            pointer-events: all;
+            text-shadow: 0 0 5px rgba(0, 255, 136, 0.5);
+        }
+
+        .control-button:hover:not(:disabled) {
+            background: rgba(0, 255, 136, 0.2);
+            border-color: #00ffff;
+            color: #00ffff;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.3);
+        }
+
+        .control-button:active:not(:disabled) {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 255, 136, 0.2);
+        }
+
+        .control-button.clicked {
+            animation: buttonClick 0.2s;
+        }
+
+        .control-button:disabled,
+        .control-button.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            border-color: #666;
+            color: #666;
+        }
+
+        .control-button.active {
+            background: rgba(0, 255, 136, 0.3);
+            border-color: #00ffff;
+            color: #00ffff;
+        }
+
+        @keyframes buttonClick {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(0.95);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* Pause Menu */
+        #pauseMenu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            backdrop-filter: blur(10px);
+        }
+
+        #pauseMenu.hidden {
+            display: none;
+        }
+
+        #pauseMenu h2 {
+            font-size: 48px;
+            color: #00ff88;
+            margin-bottom: 40px;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.8);
+        }
+
+        /* Menu button enhancements */
+        .menu-button:active {
+            transform: translateY(0);
+            box-shadow: 0 3px 10px rgba(0, 255, 136, 0.3);
+        }
+
+        .menu-button.disabled,
+        .menu-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: linear-gradient(135deg, #666 0%, #444 100%);
+        }
     </style>
 </head>
 <body>
@@ -287,6 +396,21 @@
             <div class="control-item">C - Change Camera</div>
             <div class="control-item">R - Reset Car</div>
         </div>
+
+        <!-- Game Control Buttons -->
+        <div id="gameControls">
+            <button class="control-button" id="pauseButton">PAUSE</button>
+            <button class="control-button" id="resumeButton" style="display: none;">RESUME</button>
+            <button class="control-button" id="restartButton">RESTART</button>
+        </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseMenu" class="hidden">
+        <h2>PAUSED</h2>
+        <button class="menu-button" id="resumeMenuButton">RESUME</button>
+        <button class="menu-button" id="restartMenuButton">RESTART</button>
+        <button class="menu-button" id="quitButton">QUIT TO MENU</button>
     </div>
 
     <script type="module" src="/src/main.js"></script>

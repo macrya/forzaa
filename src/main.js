@@ -5,6 +5,8 @@ import { Track } from './Track.js';
 import { AIOpponent } from './AIOpponent.js';
 import { ParticleSystem } from './ParticleSystem.js';
 import { AudioManager } from './AudioManager.js';
+import { EventBus } from './EventBus.js';
+import { ButtonManager } from './ButtonManager.js';
 
 class RacingGame {
     constructor() {
@@ -19,6 +21,10 @@ class RacingGame {
         this.particleSystem = null;
         this.audioManager = null;
 
+        // Button communication system
+        this.eventBus = new EventBus();
+        this.buttonManager = null;
+
         // Game state
         this.gameState = 'menu'; // menu, countdown, racing, paused, finished
         this.currentLap = 1;
@@ -27,6 +33,7 @@ class RacingGame {
         this.lapTimes = [];
         this.checkpoints = [];
         this.lastCheckpoint = -1;
+        this.pausedTime = 0;
 
         // Camera settings
         this.cameraMode = 0; // 0: follow, 1: chase, 2: cockpit
@@ -43,6 +50,7 @@ class RacingGame {
 
         this.init();
         this.setupEventListeners();
+        this.setupButtonCommunication();
     }
 
     init() {
@@ -150,14 +158,156 @@ class RacingGame {
             this.renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        // Menu buttons
-        document.getElementById('startButton').addEventListener('click', () => {
-            this.startRace();
+        // ESC key for pause
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.gameState === 'racing') {
+                this.pauseGame();
+            }
+        }, true);
+    }
+
+    setupButtonCommunication() {
+        // Initialize ButtonManager
+        this.buttonManager = new ButtonManager(this.eventBus);
+
+        // Register all buttons
+        this.buttonManager.registerButton('startButton', {
+            event: 'game:start'
         });
 
-        document.getElementById('instructionsButton').addEventListener('click', () => {
-            alert('CONTROLS:\n\nW/↑ - Accelerate\nS/↓ - Brake/Reverse\nA/← - Turn Left\nD/→ - Turn Right\nSPACE - Handbrake\nSHIFT - Boost\nC - Change Camera\nR - Reset Car');
+        this.buttonManager.registerButton('instructionsButton', {
+            event: 'game:showInstructions'
         });
+
+        this.buttonManager.registerButton('pauseButton', {
+            event: 'game:pause',
+            enabled: false
+        });
+
+        this.buttonManager.registerButton('resumeButton', {
+            event: 'game:resume',
+            enabled: false
+        });
+
+        this.buttonManager.registerButton('restartButton', {
+            event: 'game:restart',
+            enabled: false
+        });
+
+        this.buttonManager.registerButton('resumeMenuButton', {
+            event: 'game:resume'
+        });
+
+        this.buttonManager.registerButton('restartMenuButton', {
+            event: 'game:restart'
+        });
+
+        this.buttonManager.registerButton('quitButton', {
+            event: 'game:quit'
+        });
+
+        // Set up event listeners for button events
+        this.eventBus.on('game:start', () => this.startRace());
+        this.eventBus.on('game:showInstructions', () => this.showInstructions());
+        this.eventBus.on('game:pause', () => this.pauseGame());
+        this.eventBus.on('game:resume', () => this.resumeGame());
+        this.eventBus.on('game:restart', () => this.restartRace());
+        this.eventBus.on('game:quit', () => this.quitToMenu());
+
+        // Listen to button click events for debugging/logging
+        this.eventBus.on('button:click', (data) => {
+            console.log(`Button clicked: ${data.buttonId} (event: ${data.event})`);
+        });
+
+        // Listen to game state changes to update button states
+        this.eventBus.on('game:stateChanged', (state) => {
+            this.updateButtonStates(state);
+        });
+    }
+
+    updateButtonStates(state) {
+        switch (state) {
+            case 'menu':
+                this.buttonManager.enable('startButton');
+                this.buttonManager.enable('instructionsButton');
+                this.buttonManager.disable('pauseButton');
+                this.buttonManager.disable('resumeButton');
+                this.buttonManager.disable('restartButton');
+                this.buttonManager.hide('pauseButton');
+                this.buttonManager.hide('resumeButton');
+                this.buttonManager.hide('restartButton');
+                break;
+
+            case 'racing':
+                this.buttonManager.disable('startButton');
+                this.buttonManager.disable('instructionsButton');
+                this.buttonManager.enable('pauseButton');
+                this.buttonManager.enable('restartButton');
+                this.buttonManager.show('pauseButton');
+                this.buttonManager.show('restartButton');
+                this.buttonManager.hide('resumeButton');
+                break;
+
+            case 'paused':
+                this.buttonManager.enable('resumeButton');
+                this.buttonManager.enable('restartButton');
+                this.buttonManager.disable('pauseButton');
+                this.buttonManager.show('resumeButton');
+                this.buttonManager.hide('pauseButton');
+                break;
+
+            case 'countdown':
+                this.buttonManager.disable('startButton');
+                this.buttonManager.disable('instructionsButton');
+                this.buttonManager.disable('pauseButton');
+                this.buttonManager.disable('resumeButton');
+                this.buttonManager.disable('restartButton');
+                break;
+
+            case 'finished':
+                this.buttonManager.disable('pauseButton');
+                this.buttonManager.disable('resumeButton');
+                this.buttonManager.enable('restartButton');
+                break;
+        }
+    }
+
+    showInstructions() {
+        alert('CONTROLS:\n\nW/↑ - Accelerate\nS/↓ - Brake/Reverse\nA/← - Turn Left\nD/→ - Turn Right\nSPACE - Handbrake\nSHIFT - Boost\nC - Change Camera\nR - Reset Car\nESC - Pause');
+    }
+
+    pauseGame() {
+        if (this.gameState !== 'racing') return;
+
+        this.gameState = 'paused';
+        this.pausedTime = performance.now();
+        document.getElementById('pauseMenu').classList.remove('hidden');
+
+        this.eventBus.emit('game:stateChanged', 'paused');
+        console.log('Game paused');
+    }
+
+    resumeGame() {
+        if (this.gameState !== 'paused') return;
+
+        const pauseDuration = performance.now() - this.pausedTime;
+        this.lapStartTime += pauseDuration;
+
+        this.gameState = 'racing';
+        document.getElementById('pauseMenu').classList.add('hidden');
+
+        this.eventBus.emit('game:stateChanged', 'racing');
+        console.log('Game resumed');
+    }
+
+    restartRace() {
+        console.log('Restarting race...');
+        location.reload();
+    }
+
+    quitToMenu() {
+        console.log('Quitting to menu...');
+        location.reload();
     }
 
     startRace() {
@@ -165,6 +315,8 @@ class RacingGame {
         document.getElementById('hud').style.display = 'block';
 
         this.gameState = 'countdown';
+        this.eventBus.emit('game:stateChanged', 'countdown');
+
         let count = 3;
         const countdownEl = document.getElementById('countdown');
         countdownEl.style.display = 'block';
@@ -182,6 +334,7 @@ class RacingGame {
                 this.audioManager.playGo();
                 this.gameState = 'racing';
                 this.lapStartTime = performance.now();
+                this.eventBus.emit('game:stateChanged', 'racing');
             } else {
                 countdownEl.style.display = 'none';
                 clearInterval(countdownInterval);
@@ -196,7 +349,7 @@ class RacingGame {
     }
 
     handleInput(deltaTime) {
-        if (this.gameState !== 'racing') return;
+        if (this.gameState !== 'racing' || this.gameState === 'paused') return;
 
         const input = {
             forward: this.keys['w'] || this.keys['arrowup'] || false,
@@ -284,6 +437,8 @@ class RacingGame {
 
     finishRace() {
         this.gameState = 'finished';
+        this.eventBus.emit('game:stateChanged', 'finished');
+
         setTimeout(() => {
             const bestLap = Math.min(...this.lapTimes);
             const totalTime = this.lapTimes.reduce((a, b) => a + b, 0);
@@ -461,7 +616,7 @@ class RacingGame {
         const deltaTime = currentTime - this.lastTime;
         this.lastTime = currentTime;
 
-        if (this.gameState === 'racing') {
+        if (this.gameState === 'racing' && this.gameState !== 'paused') {
             this.update(Math.min(deltaTime, 0.1));
         }
 
